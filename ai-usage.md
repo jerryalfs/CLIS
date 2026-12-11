@@ -2,7 +2,7 @@
 
 ## 1. Tools
 
-Tools: Claude code, model - Claude Opus 5.5 (high), with its file and code tools, no other AI tools being used
+Tools: Claude, model - Claude Opus 5.5 (high), with its file and code tools, no other AI tools being used
 
 MCP:
 - claude docs (the explainer doc, "Customer Identity and Lifecycle Sync: background, goals and solution", my working document)
@@ -14,17 +14,29 @@ no real salesforce, hubspot or company system connected, only invented data.
 
 ## 2. How i work with AI
 
-I used it the way i do work with my team, as tech owner on bytedance and manager on current company. i do set the direction, structure and guardrails, what need to be research and drafted the high level first, after review the high level from ai with my understanding read the task we do brainstorming to make sure reach the same goals, we do arguing to make sure all cases got covered
+I used it the way i do work with my team, as tech owner on bytedance and manager on current company. i do set the direction, structure and guardrails, what need to be research and drafted the high level first.
+
+after review the high level from ai with my understanding read the task, we do brainstorming to make sure reach the same goals. we do arguing to make sure all cases got covered.
 
 ## 3. From high level to design.md
 
-after high level done and have clear plans, translate into technical solution which is design.md, after getting generate i do review the solution to make sure it's match with high level docs that we already create and give my thoughts about implementation in slice of code to make sure the design.md cover that
+after high level done and have clear plans, translate into technical solution which is design.md.
+
+after getting generate, i do review the solution to make sure it's match with high level docs that we already create, and give my thoughts about implementation in slice of code to make sure the design.md cover that.
 
 ## 4. Architecture and slice of code
 
-architecture and slice of code, i do give my thought first, especially ground rules was clear and red flag + out of scope also clear enough on task.pdf, base on that i do make sure didnt do overengineering by giving my ideas and thoughts, since the time limited only 4 hours, i do make sure it's only cover that time not more.
+architecture and slice of code, i do give my thought first. especially ground rules was clear, and red flag + out of scope also clear enough on task.pdf.
 
-i do give my ideas for architecture, first thing first, because usually i do work using ideal architecture i do propose clean arch with detail backbone from my idea, and after googling and seek current implementation clean arch across AI too, i can see improvement from my usual implementation, which is implement domain, not only delivery-usecase-repo, because when code got bigger it will bloated in usecase part that handle business logic, i do propose ai to review my idea and counter with his thoughts, with that can be seen on the slice of code, have proper architecture, and the way handle idempotency, i do share base on my experience, after getting generate the backbone i do review until found the best backbone with this cases, and then decide something like this
+base on that i do make sure didnt do overengineering by giving my ideas and thoughts. since the time limited only 4 hours, i do make sure it's only cover that time not more.
+
+i do give my ideas for architecture first. usually i do work using ideal architecture, so i do propose clean arch with detail backbone from my idea.
+
+after googling and seek current implementation clean arch across AI too, i can see improvement from my usual implementation, which is implement domain, not only delivery-usecase-repo. because when code got bigger it will bloated in usecase part that handle business logic.
+
+i do propose ai to review my idea and counter with his thoughts, with that can be seen on the slice of code, have proper architecture. and the way handle idempotency, i do share base on my experience.
+
+after getting generate the backbone, i do review until found the best backbone with this cases, and then decide something like this:
 
 ```
 ├── cmd/api/main.go
