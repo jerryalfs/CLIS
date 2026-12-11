@@ -1,0 +1,5 @@
+[
+  {"eventId": 100, "subscriptionId": 7, "portalId": 555, "occurredAt": 1765440100000,
+   "subscriptionType": "company.propertyChange", "attemptNumber": 0, "objectId": 9001,
+   "propertyName": "lifecyclestage", "propertyValue": "customer", "changeSource": "INTEGRATION"}
+]

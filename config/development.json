@@ -1,0 +1,32 @@
+{
+  "env": "development",
+  "http": {
+    "addr": ":8080",
+    "read_header_timeout": "2s",
+    "request_timeout": "3s",
+    "shutdown_timeout": "10s"
+  },
+  "store": {
+    "driver": "postgres",
+    "postgres_dsn": "postgres://cils:cils@localhost:5432/cils?sslmode=disable",
+    "query_timeout": "1s",
+    "tx_timeout": "2s",
+    "max_open_conns": 10
+  },
+  "hubspot": {
+    "call_timeout": "2s",
+    "fake_latency": "20ms"
+  },
+  "worker": {
+    "poll_interval": "200ms",
+    "job_timeout": "6s",
+    "inbox_lease": "30s",
+    "outbox_lease": "30s",
+    "outbox_batch_size": 10
+  },
+  "retry": {
+    "base_delay": "200ms",
+    "max_delay": "5s",
+    "max_attempts": 5
+  }
+}

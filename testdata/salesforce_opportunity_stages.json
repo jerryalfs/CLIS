@@ -1,0 +1,8 @@
+[
+  {"MasterLabel": "Prospecting", "IsClosed": false, "IsWon": false},
+  {"MasterLabel": "Needs Analysis", "IsClosed": false, "IsWon": false},
+  {"MasterLabel": "Verbal Commitment", "IsClosed": false, "IsWon": false},
+  {"MasterLabel": "Signed", "IsClosed": true, "IsWon": true},
+  {"MasterLabel": "Closed Won", "IsClosed": true, "IsWon": true},
+  {"MasterLabel": "Closed Lost", "IsClosed": true, "IsWon": false}
+]

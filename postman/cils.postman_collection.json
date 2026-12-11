@@ -1,0 +1,864 @@
+{
+  "info": {
+    "name": "CILS demo",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Customer Identity and Lifecycle Sync: the brief's scenarios in order. Start the service with `make run-memory` (invented demo data, fake HubSpot), then Run collection. Every request has tests, so the runner shows pass or fail per step. Requests under /v1/dev exist only in the development environment."
+  },
+  "item": [
+    {
+      "name": "0. Start",
+      "description": "Sets a run id so the collection can run again without restarting the service.",
+      "item": [
+        {
+          "name": "Health before anything happens",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A fresh run id makes every event and deal in this run unique.",
+                  "pm.collectionVariables.set('runId', Date.now().toString(36));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"schema_version is present\", () => pm.expect(pm.response.json().schema_version).to.eql(\"1.0\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/health/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "health",
+                "sync"
+              ]
+            },
+            "description": "Queue counts per status and open review cases. This is what an operator looks at first."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Closed-won updates HubSpot (Acme)",
+      "description": "The main flow: a won deal in Salesforce makes the company a customer in HubSpot. Shows idempotency on duplicate delivery and that the API has no vendor ids.",
+      "item": [
+        {
+          "name": "Salesforce: deal Closed Won",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"accepted once\", () => pm.expect(pm.response.json()).to.eql({accepted: 1, duplicates: 0}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/salesforce",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "salesforce"
+              ]
+            },
+            "description": "A Salesforce change event (CDC shape) for an Acme opportunity. Stored in the inbox, then processed by a worker.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ChangeEventHeader\": {\n    \"entityName\": \"Opportunity\",\n    \"changeType\": \"UPDATE\",\n    \"changedFields\": [\n      \"StageName\",\n      \"IsClosed\",\n      \"IsWon\"\n    ],\n    \"recordIds\": [\n      \"006-001xx000003Acme1-{{runId}}\"\n    ],\n    \"commitNumber\": 10012345,\n    \"commitTimestamp\": 1765440000000,\n    \"transactionKey\": \"0002a1b2-c3d4\"\n  },\n  \"EventUuid\": \"evt-001xx000003Acme1-{{runId}}\",\n  \"StageName\": \"Closed Won\",\n  \"AccountId\": \"001xx000003Acme1\",\n  \"Amount\": 125000000,\n  \"CurrencyIsoCode\": \"IDR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Same event delivered again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"recognised as a duplicate\", () => pm.expect(pm.response.json()).to.eql({accepted: 0, duplicates: 1}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/salesforce",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "salesforce"
+              ]
+            },
+            "description": "Identical EventUuid. The unique inbox key makes the second delivery a no-op (EC-01).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ChangeEventHeader\": {\n    \"entityName\": \"Opportunity\",\n    \"changeType\": \"UPDATE\",\n    \"changedFields\": [\n      \"StageName\",\n      \"IsClosed\",\n      \"IsWon\"\n    ],\n    \"recordIds\": [\n      \"006-001xx000003Acme1-{{runId}}\"\n    ],\n    \"commitNumber\": 10012345,\n    \"commitTimestamp\": 1765440000000,\n    \"transactionKey\": \"0002a1b2-c3d4\"\n  },\n  \"EventUuid\": \"evt-001xx000003Acme1-{{runId}}\",\n  \"StageName\": \"Closed Won\",\n  \"AccountId\": \"001xx000003Acme1\",\n  \"Amount\": 125000000,\n  \"CurrencyIsoCode\": \"IDR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Canonical organization (no vendor ids)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Give the worker time to apply the change and write to HubSpot.",
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const organization = pm.response.json().organization;",
+                  "pm.test(\"Acme is a customer by rule LC-ORG-01\", () => {",
+                  "  pm.expect(organization.lifecycle.stage).to.eql(\"customer\");",
+                  "  pm.expect(organization.lifecycle.reason.rule_id).to.eql(\"LC-ORG-01\");",
+                  "});",
+                  "pm.test(\"no vendor ids or field names in the response\", () => {",
+                  "  const text = pm.response.text();",
+                  "  [\"001xx\", \"9001\", \"lifecyclestage\", \"StageName\", \"AccountId\"].forEach(word => pm.expect(text).to.not.include(word));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/organizations/org_acme",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "organizations",
+                "org_acme"
+              ]
+            },
+            "description": "What any other team reads: canonical words only."
+          }
+        },
+        {
+          "name": "Fake HubSpot companies (development only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"HubSpot company 9001 is now customer\", () => {",
+                  "  const acme = pm.response.json().find(company => company.id === \"9001\");",
+                  "  pm.expect(acme.lifecyclestage).to.eql(\"customer\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/dev/hubspot/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "dev",
+                "hubspot",
+                "companies"
+              ]
+            },
+            "description": "Development-only view of the fake HubSpot, to show the write landed."
+          }
+        },
+        {
+          "name": "Record history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().history.map(entry => entry.action);",
+                  "pm.test(\"deal applied, lifecycle changed, written to HubSpot\", () => {",
+                  "  [\"deal_changed\", \"lifecycle_changed\", \"written_to_vendor\"].forEach(action => pm.expect(actions).to.include(action));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/records/org_acme/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "records",
+                "org_acme",
+                "history"
+              ]
+            },
+            "description": "Every decision about Acme, in order, with rule ids and a correlation id."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. HubSpot rate-limits, then succeeds (Nova)",
+      "description": "Nova has no HubSpot company yet. HubSpot answers 429 twice; CILS backs off with jitter, then creates the company once (upsert by our id).",
+      "item": [
+        {
+          "name": "Script two 429 responses (development only)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/dev/hubspot/failures",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "dev",
+                "hubspot",
+                "failures"
+              ]
+            },
+            "description": "Tells the fake HubSpot to fail its next two calls with a burst rate limit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"failures\": [\"rate_limited\", \"rate_limited\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Salesforce: Nova deal Closed Won",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/salesforce",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "salesforce"
+              ]
+            },
+            "description": "Same flow as Acme, for an organization with no HubSpot company.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ChangeEventHeader\": {\n    \"entityName\": \"Opportunity\",\n    \"changeType\": \"UPDATE\",\n    \"changedFields\": [\n      \"StageName\",\n      \"IsClosed\",\n      \"IsWon\"\n    ],\n    \"recordIds\": [\n      \"006-001xx000003Nova1-{{runId}}\"\n    ],\n    \"commitNumber\": 10012345,\n    \"commitTimestamp\": 1765440000000,\n    \"transactionKey\": \"0002a1b2-c3d4\"\n  },\n  \"EventUuid\": \"evt-001xx000003Nova1-{{runId}}\",\n  \"StageName\": \"Closed Won\",\n  \"AccountId\": \"001xx000003Nova1\",\n  \"Amount\": 125000000,\n  \"CurrencyIsoCode\": \"IDR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Nova history shows the retries",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Backoff: two retries with jitter before the third attempt succeeds.",
+                  "setTimeout(() => {}, 3500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const actions = pm.response.json().history.map(entry => entry.action);",
+                  "pm.test(\"retry scheduled, then written\", () => {",
+                  "  pm.expect(actions).to.include(\"retry_scheduled\");",
+                  "  pm.expect(actions).to.include(\"written_to_vendor\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/records/org_nova/history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "records",
+                "org_nova",
+                "history"
+              ]
+            },
+            "description": "Retries are visible, not hidden."
+          }
+        },
+        {
+          "name": "Nova exists in HubSpot exactly once",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const novaCompanies = pm.response.json().filter(company => company.cils_id === \"org_nova\");",
+                  "pm.test(\"one Nova company, customer\", () => {",
+                  "  pm.expect(novaCompanies.length).to.eql(1);",
+                  "  pm.expect(novaCompanies[0].lifecyclestage).to.eql(\"customer\");",
+                  "});",
+                  "pm.collectionVariables.set(\"novaCompanyId\", novaCompanies[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/dev/hubspot/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "dev",
+                "hubspot",
+                "companies"
+              ]
+            },
+            "description": "The create was an upsert by cils_id, so retries cannot make a duplicate (EC-13)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Ambiguous match goes to a person (Twin Brands)",
+      "description": "Two HubSpot companies share twinbrands.com. CILS never guesses: it opens a review case and writes nothing.",
+      "item": [
+        {
+          "name": "Salesforce: Twin Brands deal Closed Won",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/salesforce",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "salesforce"
+              ]
+            },
+            "description": "Deal for an organization with two HubSpot candidates.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ChangeEventHeader\": {\n    \"entityName\": \"Opportunity\",\n    \"changeType\": \"UPDATE\",\n    \"changedFields\": [\n      \"StageName\",\n      \"IsClosed\",\n      \"IsWon\"\n    ],\n    \"recordIds\": [\n      \"006-001xx000003Twin1-{{runId}}\"\n    ],\n    \"commitNumber\": 10012345,\n    \"commitTimestamp\": 1765440000000,\n    \"transactionKey\": \"0002a1b2-c3d4\"\n  },\n  \"EventUuid\": \"evt-001xx000003Twin1-{{runId}}\",\n  \"StageName\": \"Closed Won\",\n  \"AccountId\": \"001xx000003Twin1\",\n  \"Amount\": 125000000,\n  \"CurrencyIsoCode\": \"IDR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Health shows an open review case",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Let the dispatcher try the match.",
+                  "setTimeout(() => {}, 1500);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"at least one open review\", () => pm.expect(pm.response.json().queues.open_reviews).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/health/sync",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "health",
+                "sync"
+              ]
+            },
+            "description": "The operator sees the case without reading code."
+          }
+        },
+        {
+          "name": "Both HubSpot companies untouched",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const stages = Object.fromEntries(pm.response.json().map(company => [company.id, company.lifecyclestage]));",
+                  "pm.test(\"9101 and 9102 keep their stages\", () => {",
+                  "  pm.expect(stages[\"9101\"]).to.eql(\"opportunity\");",
+                  "  pm.expect(stages[\"9102\"]).to.eql(\"lead\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/dev/hubspot/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "dev",
+                "hubspot",
+                "companies"
+              ]
+            },
+            "description": "Nothing was written to either candidate."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Manual edit in HubSpot is reverted and explained (Nova)",
+      "description": "A marketer sets Nova back to lead in HubSpot. Lifecycle above marketing_qualified comes from deal facts, so CILS writes customer back and can explain why in one call.",
+      "item": [
+        {
+          "name": "HubSpot webhook: Nova set to lead",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('nowMs', Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"202 accepted: stored, processed asynchronously\", () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/hubspot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "hubspot"
+              ]
+            },
+            "description": "A HubSpot property-change webhook. occurredAt is now, so it is newer than anything seen.",
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"eventId\": 7,\n    \"subscriptionId\": 1,\n    \"portalId\": 555,\n    \"occurredAt\": {{nowMs}},\n    \"subscriptionType\": \"company.propertyChange\",\n    \"objectId\": {{novaCompanyId}},\n    \"propertyName\": \"lifecyclestage\",\n    \"propertyValue\": \"lead\"\n  }\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Explain: why is Nova different in HubSpot?",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Let the worker judge the change and re-assert the stage.",
+                  "setTimeout(() => {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const explanation = pm.response.json();",
+                  "pm.test(\"canonical stays customer\", () => pm.expect(explanation.canonical_value).to.eql(\"customer\"));",
+                  "pm.test(\"summary says deal facts outrank the marketing signal\", () => pm.expect(explanation.summary).to.include(\"deal facts outrank it\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/records/org_nova/explain?field=lifecycle_stage&system=hubspot",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "records",
+                "org_nova",
+                "explain"
+              ],
+              "query": [
+                {
+                  "key": "field",
+                  "value": "lifecycle_stage"
+                },
+                {
+                  "key": "system",
+                  "value": "hubspot"
+                }
+              ]
+            },
+            "description": "One call answers the support question in business words."
+          }
+        },
+        {
+          "name": "HubSpot is customer again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const nova = pm.response.json().find(company => company.cils_id === \"org_nova\");",
+                  "pm.test(\"Nova is customer in HubSpot\", () => pm.expect(nova.lifecyclestage).to.eql(\"customer\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/dev/hubspot/companies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "dev",
+                "hubspot",
+                "companies"
+              ]
+            },
+            "description": "The corrective write landed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Bad input is rejected clearly",
+      "description": "Errors are named, with a request id an operator can search for.",
+      "item": [
+        {
+          "name": "Unknown system",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400 with a request id\", () => { pm.response.to.have.status(400); pm.expect(pm.response.json().request_id).to.match(/^req_/); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/zendesk",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "zendesk"
+              ]
+            },
+            "description": "Only salesforce and hubspot are accepted.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Malformed payload",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v1/intake/salesforce",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "intake",
+                "salesforce"
+              ]
+            },
+            "description": "Not JSON.",
+            "body": {
+              "mode": "raw",
+              "raw": "not json",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown organization",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v1/organizations/org_missing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v1",
+                "organizations",
+                "org_missing"
+              ]
+            },
+            "description": "Not found is a 404, not a 500."
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "novaCompanyId",
+      "value": ""
+    },
+    {
+      "key": "nowMs",
+      "value": ""
+    }
+  ]
+}

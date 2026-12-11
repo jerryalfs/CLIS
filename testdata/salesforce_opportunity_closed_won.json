@@ -1,0 +1,16 @@
+{
+  "ChangeEventHeader": {
+    "entityName": "Opportunity",
+    "changeType": "UPDATE",
+    "changedFields": ["StageName", "IsClosed", "IsWon"],
+    "recordIds": ["006xx000001Won01"],
+    "commitNumber": 10012345,
+    "commitTimestamp": 1765440000000,
+    "transactionKey": "0002a1b2-c3d4"
+  },
+  "EventUuid": "6f1c2e8a-1b2c-4d5e-9f00-closedwon0001",
+  "StageName": "Closed Won",
+  "AccountId": "001xx000003Acme1",
+  "Amount": 125000000,
+  "CurrencyIsoCode": "IDR"
+}

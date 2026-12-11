@@ -1,0 +1,18 @@
+# Local Postgres 16 for the integration tests and for running the service against a real
+# database. Development tooling only: deployment infrastructure is out of scope for the brief.
+#   docker compose up -d      start the database (CILS_PG_PORT=55432 to use another host port)
+#   docker compose down -v    stop it and delete its data
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cils
+      POSTGRES_PASSWORD: cils
+      POSTGRES_DB: cils
+    ports:
+      - "${CILS_PG_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cils -d cils"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
