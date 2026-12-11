@@ -1,0 +1,32 @@
+digraph closed_won {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.45, bgcolor="white", pad=0.3];
+  node  [fontname="Helvetica", fontsize=10, shape=box, color="#9e9e9e", fontcolor="#222222", penwidth=1];
+  edge  [fontname="Helvetica", fontsize=9, color="#9e9e9e", fontcolor="#555555", arrowsize=0.6, penwidth=1];
+
+  rep   [shape=oval, label="Sales rep"];
+  sf    [label="Salesforce:\nOpportunity Closed Won"];
+  inbox [shape=cylinder, label="inbox\n(dedupe key)"];
+  map   [label="Map to\nDealStageChanged"];
+  match [label="Resolve Organization\n(xref, then domain)"];
+  amb   [shape=diamond, label="one match?"];
+  rev   [shape=cylinder, label="review queue"];
+  life  [label="Lifecycle engine:\nany won deal = customer", penwidth=2];
+  out   [shape=cylinder, label="outbox"];
+  hs    [label="HubSpot adapter:\nupsert company\nlifecycle = customer"];
+  ok    [shape=diamond, label="2xx?"];
+  retry [label="backoff + jitter\n(Retry-After)"];
+  dlq   [shape=cylinder, label="dead letters\n+ alert", color="#c62828", fontcolor="#c62828"];
+  evt   [label="publish\nCustomerLifecycleChanged"];
+  audit [shape=cylinder, label="audit trail"];
+
+  rep -> sf -> inbox -> map -> match -> amb;
+  amb -> life [label="yes"];
+  amb -> rev  [label="no / many"];
+  life -> out -> hs -> ok;
+  ok -> evt [label="yes"];
+  ok -> retry [label="429 / 5xx / timeout"];
+  retry -> hs [label="attempt n+1"];
+  retry -> dlq [label="max attempts", color="#c62828", fontcolor="#c62828"];
+  evt -> audit;
+}

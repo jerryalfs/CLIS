@@ -1,0 +1,29 @@
+digraph change_states {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.5, bgcolor="white", pad=0.3];
+  node  [fontname="Helvetica", fontsize=10, shape=box, color="#9e9e9e", fontcolor="#222222", penwidth=1];
+  edge  [fontname="Helvetica", fontsize=9, color="#9e9e9e", fontcolor="#555555", arrowsize=0.6, penwidth=1];
+
+  received   [label="RECEIVED"];
+  duplicate  [label="DUPLICATE\n(ignored, counted)"];
+  processing [label="PROCESSING"];
+  applied    [label="APPLIED", penwidth=2];
+  skipped    [label="SKIPPED\n(reason recorded)"];
+  review     [label="NEEDS_REVIEW"];
+  waiting    [label="RETRY_WAIT"];
+  parked     [label="PARKED\n(entity blocked)"];
+  dead       [label="DEAD_LETTERED", color="#c62828", fontcolor="#c62828"];
+
+  received -> duplicate [label="key seen"];
+  received -> processing;
+  processing -> applied;
+  processing -> skipped [label="echo / stale / non-owner"];
+  processing -> review  [label="ambiguous match"];
+  processing -> waiting [label="retryable error"];
+  processing -> parked  [label="earlier change of same\nentity is not done"];
+  waiting -> processing [label="backoff elapsed"];
+  waiting -> dead [label="max attempts or\nnon-retryable", color="#c62828", fontcolor="#c62828"];
+  review -> processing [label="steward decides"];
+  parked -> processing [label="blocker cleared"];
+  dead -> received [label="operator replay"];
+}

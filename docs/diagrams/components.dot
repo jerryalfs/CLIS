@@ -1,0 +1,55 @@
+digraph components {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.25, ranksep=0.7, bgcolor="white", pad=0.3, newrank=true,
+         label="Arrows are imports: every layer depends on domain, never on a sibling. Only app wires concretes.", labelloc=b, fontcolor="#555555"];
+  node  [fontname="Helvetica", fontsize=10, shape=box, color="#9e9e9e", fontcolor="#222222", penwidth=1];
+  edge  [fontname="Helvetica", fontsize=9, color="#9e9e9e", fontcolor="#555555", arrowsize=0.6, penwidth=1];
+
+  subgraph cluster_delivery {
+    label="delivery"; color="#bdbdbd"; fontcolor="#555555";
+    http   [label="http\n(router, intake,\nhistory, explain)"];
+    worker [label="worker\n(inbox and\noutbox loops)"];
+  }
+
+  subgraph cluster_domain {
+    label="domain"; color="#bdbdbd"; fontcolor="#555555";
+    usecase_contracts [label="usecase.go"];
+    rules             [label="rules\n(pure methods)", penwidth=2];
+    canonical         [label="canonical\n(published model)"];
+    repository_contracts [label="repository.go"];
+  }
+
+  subgraph cluster_usecase {
+    label="usecase"; color="#bdbdbd"; fontcolor="#555555";
+    intake   [label="intake"];
+    inbound  [label="inbound"];
+    outbound [label="outbound"];
+    identity [label="identity"];
+    query    [label="query"];
+  }
+
+  subgraph cluster_repository {
+    label="repository"; color="#bdbdbd"; fontcolor="#555555";
+    syncstore [shape=cylinder, label="syncstore\n(Postgres)"];
+    memstore  [shape=cylinder, label="memstore"];
+    hubspot   [label="hubspot\n(adapter + fake)"];
+    salesforce[label="salesforce\n(adapter)"];
+    eventlog  [label="eventlog"];
+  }
+
+  { rank=same; http; worker; }
+  { rank=same; usecase_contracts; rules; canonical; repository_contracts; }
+
+  http -> usecase_contracts; worker -> usecase_contracts;
+  usecase_contracts -> intake [dir=back, label="implements"];
+  usecase_contracts -> query [dir=back];
+  rules -> inbound [dir=back, label="calls"];
+  repository_contracts -> outbound [dir=back, label="calls"];
+  repository_contracts -> identity [dir=back];
+  repository_contracts -> syncstore [dir=back, arrowtail=normal, arrowhead=none, label="implements"];
+  repository_contracts -> memstore [dir=back, arrowtail=normal, arrowhead=none];
+  repository_contracts -> hubspot [dir=back, arrowtail=normal, arrowhead=none];
+  repository_contracts -> salesforce [dir=back, arrowtail=normal, arrowhead=none];
+  repository_contracts -> eventlog [dir=back, arrowtail=normal, arrowhead=none];
+  rules -> canonical [style=invis];
+}

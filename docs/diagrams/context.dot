@@ -1,0 +1,54 @@
+digraph context {
+  rankdir=LR;
+  graph [fontname="Helvetica", fontsize=11, nodesep=0.4, ranksep=0.6, bgcolor="white", pad=0.3,
+         labelloc="b", labeljust="l", fontcolor="#555555",
+         label="Solid: built in the Part B code    Dashed: designed, a stand-in, or another team's system (not ours to build)"];
+  node  [fontname="Helvetica", fontsize=11, shape=box, style="solid", color="#9e9e9e", fontcolor="#222222", penwidth=1];
+  edge  [fontname="Helvetica", fontsize=9, color="#9e9e9e", fontcolor="#555555", arrowsize=0.6, penwidth=1];
+
+  rep      [shape=oval, label="Sales rep"];
+  marketer [shape=oval, label="Marketer"];
+  steward  [shape=oval, label="RevOps steward"];
+  operator [shape=oval, label="Operator"];
+
+  subgraph cluster_vendors {
+    label="Vendor systems"; color="#bdbdbd"; fontcolor="#555555"; labelloc="t";
+    sf [label="Salesforce"];
+    hs [label="HubSpot"];
+  }
+
+  subgraph cluster_pbc {
+    label="Customer Identity and Lifecycle Sync (PBC)"; color="#bdbdbd"; fontcolor="#555555"; labelloc="t";
+    sfa  [label="Salesforce adapter"];
+    hsa  [label="HubSpot adapter"];
+    core [label="Rules\n(shared words only)", penwidth=2];
+    api  [label="Public API"];
+    db   [shape=cylinder, label="PBC store"];
+  }
+
+  bus [shape=cylinder, style="dashed", label="Event bus\n(stand-in: log)"];
+
+  subgraph cluster_consumers {
+    label="Other teams"; color="#bdbdbd"; fontcolor="#555555"; labelloc="t";
+    cs  [label="Customer Success", style="dashed"];
+    dwh [label="Data warehouse", style="dashed"];
+    web [label="Website", style="dashed"];
+  }
+
+  rep -> sf;
+  marketer -> hs;
+  sf  -> sfa [label="changes"];
+  sfa -> sf  [label="writes", style="dashed"];
+  hs  -> hsa [dir=both, label="changes / writes"];
+  sfa -> core;
+  hsa -> core [dir=both];
+  core -> db  [dir=both];
+  core -> bus [label="business events"];
+  api -> core [dir=both];
+  steward -> api [label="decide review cases", style="dashed"];
+  operator -> api [label="history, explain"];
+  operator -> api [label="run parked work again", style="dashed"];
+  bus -> cs  [style="dashed"];
+  bus -> dwh [style="dashed"];
+  web -> api [label="read"];
+}
