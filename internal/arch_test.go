@@ -10,7 +10,7 @@ import (
 // files): every layer depends on domain, never on a sibling layer. Only app wires concretes.
 //
 //	domain/canonical  imports nothing internal (the published model)
-//	domain            imports only domain/canonical and pkg
+//	domain            imports only domain/canonical
 //	usecase/*         never imports repository, delivery or app (or config: values are injected)
 //	repository/*      never imports usecase, delivery or app
 //	delivery/*        never imports usecase, repository or app
