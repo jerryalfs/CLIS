@@ -105,4 +105,4 @@ Every other package keeps the usual `init.go`, `function.go`, `model.go` and `ut
 **Tools used:**
 - Go standard library, with the pgx v5 driver behind the `postgres` build tag.
 - PostgreSQL 16, Docker Compose, Graphviz, Postman and newman.
-- Claude (Anthropic) for research, drafting, code, tests and review.
+- Claude (Anthropic) for research, drafting, code, tests and review. How I used it: [ai-usage.md](ai-usage.md).

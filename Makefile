@@ -15,7 +15,7 @@ run-memory:        ## run the service with the in-memory store, no Docker needed
 	CILS_STORE_DRIVER=memory go run ./cmd/cils
 
 demo:              ## walk through the scenarios against a running service on :8080
-	./scripts/demo.sh
+	bash ./scripts/demo.sh
 
 db-up:             ## start the local Postgres
 	CILS_PG_PORT=$(PG_PORT) docker compose up -d --wait
@@ -30,7 +30,7 @@ test-integration:  ## Postgres integration tests (after db-up and pgx)
 	CILS_TEST_POSTGRES_DSN="$(DSN)" go test -tags "postgres integration" -count=1 -v ./internal/repository/syncstore/
 
 sql-check:         ## run every SQL statement against Postgres via psql (no Go driver needed)
-	PGURI="$(DSN)" ./scripts/sql_check.sh
+	PGURI="$(DSN)" bash ./scripts/sql_check.sh
 
 run-postgres:      ## run the service against the local Postgres (after db-up and pgx)
 	CILS_POSTGRES_DSN="$(DSN)" go run -tags postgres ./cmd/cils
